@@ -16,14 +16,20 @@ function InstallmentReports() {
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("All");
+  const [editingSale, setEditingSale] = useState(null);
+  const [editSalePrice, setEditSalePrice] = useState("");
+  const [editDownPayment, setEditDownPayment] = useState("");
+  const [editSchedule, setEditSchedule] = useState([]);
+  const [editMessage, setEditMessage] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
 
   const money = (amount) =>
     Number(amount || 0).toLocaleString("en-PK");
 
   function getPaid(sale) {
     return (
-      Number(sale.downPayment || 0) +
-      (sale.payments || []).reduce(
+      Number(sale.downPaymentVoid?.voidedAt ? 0 : sale.downPayment || 0) +
+      (sale.payments || []).filter((payment) => !payment.voidedAt).reduce(
         (total, payment) => total + Number(payment.amount || 0),
         0
       )
@@ -41,6 +47,36 @@ function InstallmentReports() {
 
   function getPaymentStatus(sale) {
     return getSchedulePaymentStatus(sale);
+  }
+
+  function openScheduleEditor(sale) {
+    setEditingSale(sale);
+    setEditSalePrice(String(sale.salePrice));
+    setEditDownPayment(String(sale.downPaymentVoid?.voidedAt ? 0 : sale.downPayment));
+    setEditSchedule(getInstallmentRows(sale).filter((row) => row.outstanding > 0).map((row) => ({ amount: String(row.outstanding), dueDate: new Date(row.dueDate).toISOString().slice(0, 10) })));
+    setEditMessage("");
+  }
+
+  async function saveScheduleEdit(event) {
+    event.preventDefault();
+    if (!editingSale) return;
+    const price = Number(editSalePrice);
+    const down = Number(editDownPayment);
+    const collectedInstallments = (editingSale.payments || []).filter((payment) => !payment.voidedAt).reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+    const expected = Math.max(0, Number((price - down - collectedInstallments).toFixed(2)));
+    const schedule = editSchedule.map((row) => ({ amount: Number(row.amount), dueDate: row.dueDate }));
+    if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(down) || down < 0 || down > price) { setEditMessage("Enter a valid sale price and down payment."); return; }
+    if (schedule.some((row) => !Number.isFinite(row.amount) || row.amount <= 0 || !row.dueDate) || Math.abs(schedule.reduce((sum, row) => sum + row.amount, 0) - expected) > 0.01) { setEditMessage(`Installment amounts must total the remaining balance of Rs. ${money(expected)}.`); return; }
+    for (let index = 1; index < schedule.length; index++) if (schedule[index].dueDate < schedule[index - 1].dueDate) { setEditMessage("Installment dates must be in date order."); return; }
+    setSavingEdit(true);
+    try {
+      const response = await fetch(`${API}/sales/${editingSale._id}`, { method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${localStorage.getItem("token")}` }, body: JSON.stringify({ salePrice: price, downPayment: down, installmentSchedule: schedule }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "Unable to update installment plan.");
+      setSales((rows) => rows.map((row) => row._id === data._id ? data : row));
+      setEditingSale(null);
+    } catch (saveError) { setEditMessage(saveError.message || "Unable to update installment plan."); }
+    finally { setSavingEdit(false); }
   }
 
   useEffect(() => {
@@ -384,6 +420,22 @@ function InstallmentReports() {
         }
       `}</style>
 
+      {editingSale && <div className="installment-edit-backdrop"><form className="installment-edit-dialog" role="dialog" aria-modal="true" aria-labelledby="installment-edit-title" onSubmit={saveScheduleEdit}>
+        <h2 id="installment-edit-title">Edit installment plan</h2>
+        <p>{getCarName(editingSale)} · {editingSale.customer?.name || "Customer"}</p>
+        <label>Sale price (Rs.)<input type="number" min="1" step="1" value={editSalePrice} onChange={(event) => setEditSalePrice(event.target.value)} required /></label>
+        <label>Down payment (Rs.)<input type="number" min="0" step="1" value={editDownPayment} onChange={(event) => setEditDownPayment(event.target.value)} required /></label>
+        <div className="installment-edit-list-heading"><strong>Remaining installments ({editSchedule.length})</strong><button type="button" onClick={() => setEditSchedule((rows) => [...rows, { amount: "", dueDate: "" }])}>Add installment</button></div>
+        {editSchedule.map((row, index) => <div className="installment-edit-row" key={`edit-${index}`}>
+          <label>Installment {index + 1} amount<input type="number" min="0.01" step="0.01" value={row.amount} onChange={(event) => setEditSchedule((rows) => rows.map((item, i) => i === index ? { ...item, amount: event.target.value } : item))} required /></label>
+          <label>Due date<input type="date" value={row.dueDate} onChange={(event) => setEditSchedule((rows) => rows.map((item, i) => i === index ? { ...item, dueDate: event.target.value } : item))} required /></label>
+          <button type="button" className="installment-remove-button" onClick={() => setEditSchedule((rows) => rows.filter((_, i) => i !== index))}>Remove</button>
+        </div>)}
+        {editMessage && <p className="installment-edit-error" role="alert">{editMessage}</p>}
+        <p className="installment-edit-note">Payments and receipts already recorded stay in the customer history.</p>
+        <div className="installment-edit-actions"><button type="button" onClick={() => setEditingSale(null)}>Cancel</button><button type="submit" disabled={savingEdit}>{savingEdit ? "Saving…" : "Save installment plan"}</button></div>
+      </form></div>}
+
       <div className="reports-header">
         <h1>NEW BILAL MOTORS</h1>
         <h2>Installment Reports</h2>
@@ -466,7 +518,7 @@ function InstallmentReports() {
             sale.customer?.accountType || "registered";
 
           const statusClass = {
-            Completed: "status-completed",
+            "Fully Paid": "status-completed",
             Overdue: "status-overdue",
             "Due Today": "status-due-today",
             Upcoming: "status-upcoming",
@@ -536,7 +588,7 @@ function InstallmentReports() {
                 <ul>
                   {schedule.map((item) => (
                     <li key={item.number}>
-                      #{item.number}: Rs. {money(item.amount)} — {item.dueDate.toLocaleDateString("en-PK")}
+                      #{item.number}: Rs. {money(item.amount)} — {item.dueDate.toLocaleDateString("en-PK", { timeZone: "Asia/Karachi" })}
                     </li>
                   ))}
                 </ul>
@@ -553,14 +605,15 @@ function InstallmentReports() {
               <p>
                 <strong>Next Due Date:</strong>{" "}
                 {nextDueDate
-                  ? nextDueDate.toLocaleDateString("en-PK")
+                  ? nextDueDate.toLocaleDateString("en-PK", { timeZone: "Asia/Karachi" })
                   : "No pending installments"}
               </p>
 
               <p>
                 <strong>First Due Date:</strong>{" "}
-                {schedule[0]?.dueDate.toLocaleDateString("en-PK") || "Not available"}
+                {schedule[0]?.dueDate.toLocaleDateString("en-PK", { timeZone: "Asia/Karachi" }) || "Not available"}
               </p>
+              <button className="report-edit-plan-button" type="button" onClick={() => openScheduleEditor(sale)}>Edit down payment / installment plan</button>
             </div>
           );
         })

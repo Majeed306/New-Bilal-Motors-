@@ -32,8 +32,8 @@ function CustomerFollowUps() {
     Number(amount || 0).toLocaleString("en-PK");
 
   const getRemaining = (sale) => {
-    const paid = Number(sale.downPayment || 0) +
-      (sale.payments || []).reduce(
+    const paid = Number(sale.downPaymentVoid?.voidedAt ? 0 : sale.downPayment || 0) +
+      (sale.payments || []).filter((payment) => !payment.voidedAt).reduce(
         (total, payment) => total + Number(payment.amount || 0),
         0
       );

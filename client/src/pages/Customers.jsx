@@ -16,9 +16,35 @@ function Customers() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [editingCustomer, setEditingCustomer] = useState(null);
+  const [customerForm, setCustomerForm] = useState({ name: "", fatherName: "", phone: "", address: "" });
+  const [notice, setNotice] = useState("");
 
   const money = (amount) =>
     "Rs. " + Number(amount || 0).toLocaleString("en-PK");
+
+  function editCustomer(customer) {
+    setEditingCustomer(customer);
+    setNotice("");
+    setCustomerForm({ name: customer.name || "", fatherName: customer.fatherName || "", phone: customer.phone || "", address: customer.address || "" });
+  }
+
+  async function saveCustomerEdit(event) {
+    event.preventDefault();
+    const response = await fetch(`${API}/dashboard/customers/${editingCustomer._id}`, { method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${localStorage.getItem("token")}` }, body: JSON.stringify(customerForm) });
+    const data = await response.json();
+    if (!response.ok) { setNotice(data.message || "Unable to update customer"); return; }
+    setCustomers((rows) => rows.map((row) => row._id === editingCustomer._id ? data.customer : row));
+    setEditingCustomer(null);
+  }
+
+  async function resetCustomerPassword(customer) {
+    if (!window.confirm(`Create a temporary password for ${customer.name}?`)) return;
+    const response = await fetch(`${API}/dashboard/customers/${customer._id}/reset-password`, { method: "POST", headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } });
+    const data = await response.json();
+    if (!response.ok) { setNotice(data.message || "Unable to reset password"); return; }
+    setNotice(`Temporary password: ${data.temporaryPassword}`);
+  }
 
   const formatDate = (date) =>
     date ? new Date(date).toLocaleDateString("en-PK") : "N/A";
@@ -123,9 +149,9 @@ function Customers() {
 
     customerSales.forEach((sale) => {
       const salePrice = Number(sale.salePrice || 0);
-      const downPayment = Number(sale.downPayment || 0);
+      const downPayment = Number(sale.downPaymentVoid?.voidedAt ? 0 : sale.downPayment || 0);
 
-      const installmentPayments = (sale.payments || []).reduce(
+      const installmentPayments = (sale.payments || []).filter((payment) => !payment.voidedAt).reduce(
         (total, payment) =>
           total + Number(payment.amount || 0),
         0
@@ -150,6 +176,16 @@ function Customers() {
 
   return (
     <div className="admin-dashboard customer-management">
+      {notice && !editingCustomer && <p className="sales-inline-notice" role="status">{notice}<button type="button" onClick={() => setNotice("")} aria-label="Dismiss message">×</button></p>}
+      {editingCustomer && <div className="sale-edit-backdrop"><form className="sale-edit-dialog" role="dialog" aria-modal="true" aria-labelledby="customer-edit-title" onSubmit={saveCustomerEdit}>
+        <h2 id="customer-edit-title">Edit customer</h2>
+        <label>Name<input value={customerForm.name} onChange={(event) => setCustomerForm((form) => ({ ...form, name: event.target.value }))} required /></label>
+        <label>Father's name<input value={customerForm.fatherName} onChange={(event) => setCustomerForm((form) => ({ ...form, fatherName: event.target.value }))} /></label>
+        <label>Phone<input type="tel" value={customerForm.phone} onChange={(event) => setCustomerForm((form) => ({ ...form, phone: event.target.value }))} required /></label>
+        <label>Address<input value={customerForm.address} onChange={(event) => setCustomerForm((form) => ({ ...form, address: event.target.value }))} /></label>
+        {notice && <p role="alert">{notice}</p>}
+        <div className="sale-edit-actions"><button type="button" onClick={() => setEditingCustomer(null)}>Cancel</button><button type="submit">Save customer</button></div>
+      </form></div>}
 
       {/* HEADER */}
       <h1>NEW BILAL MOTORS</h1>
@@ -180,30 +216,29 @@ function Customers() {
       </div>
 
       {/* SEARCH */}
-      <input
-        id="customerSearch"
-        name="customerSearch"
-        type="search"
-        placeholder="Search name, phone, email or address..."
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-      />
-
-      {/* FILTER */}
-      <label htmlFor="accountFilter">
-        Filter Customers
-      </label>
-
-      <select
-        id="accountFilter"
-        name="accountFilter"
-        value={accountFilter}
-        onChange={(e) => setAccountFilter(e.target.value)}
-      >
-        <option value="All">All Customers</option>
-        <option value="registered">Registered Customers</option>
-        <option value="walk-in">Walk-in Customers</option>
-      </select>
+      <div className="customer-filters">
+        <input
+          id="customerSearch"
+          name="customerSearch"
+          type="search"
+          placeholder="Search name, phone, email or address..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        <label htmlFor="accountFilter">
+          Filter Customers
+          <select
+            id="accountFilter"
+            name="accountFilter"
+            value={accountFilter}
+            onChange={(e) => setAccountFilter(e.target.value)}
+          >
+            <option value="All">All Customers</option>
+            <option value="registered">Registered Customers</option>
+            <option value="walk-in">Walk-in Customers</option>
+          </select>
+        </label>
+      </div>
 
       {loading && <p>Loading customers and payment history...</p>}
 
@@ -231,6 +266,10 @@ function Customers() {
                 <div className="car-card" key={customer._id}>
 
                   <h2>{customer.name}</h2>
+                  <div className="customer-card-actions">
+                    <button type="button" onClick={() => editCustomer(customer)}>Edit Customer Details</button>
+                    {customer.email && <button type="button" onClick={() => resetCustomerPassword(customer)}>Reset Password</button>}
+                  </div>
 
                   <p>
                     <strong>Account Type:</strong>{" "}
@@ -320,7 +359,7 @@ function Customers() {
                           const schedule = getInstallmentRows(sale);
 
                           const installmentPayments =
-                            sale.payments || [];
+                            (sale.payments || []).filter((payment) => !payment.voidedAt);
 
                           const totalInstallmentsPaid =
                             installmentPayments.reduce(
@@ -330,7 +369,7 @@ function Customers() {
                             );
 
                           const totalPaid =
-                            Number(sale.downPayment || 0) +
+                            Number(sale.downPaymentVoid?.voidedAt ? 0 : sale.downPayment || 0) +
                             totalInstallmentsPaid;
 
                           const remaining =
@@ -404,6 +443,7 @@ function Customers() {
                                 <strong>Remaining Balance:</strong>{" "}
                                 {money(remaining)}
                               </p>
+                              <p><strong>Payment Status:</strong> {remaining === 0 ? "Fully Paid" : "Active"}</p>
 
                               <hr />
 
@@ -471,15 +511,6 @@ function Customers() {
 
         </div>
       )}
-
-      <footer style={{ marginTop: "40px", textAlign: "center" }}>
-        <h3>NEW BILAL MOTORS</h3>
-        <p>Owner: Abdul Rasheed Pathan</p>
-        <p>Contact: 03331765130</p>
-        <p>
-          Jampour Road, Near Dasti Pump, Dera Ghazi Khan
-        </p>
-      </footer>
 
     </div>
   );

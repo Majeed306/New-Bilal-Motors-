@@ -5,6 +5,7 @@ import Car from "../models/Car.js";
 import Sale from "../models/Sale.js";
 import ownerAuth from "../middleware/ownerAuth.js";
 import optionalOwner from "../middleware/optionalOwner.js";
+import { createNotification } from "../utils/createNotification.js";
 
 const router = express.Router();
 const MAX_CAR_IMAGES = 8;
@@ -47,6 +48,12 @@ const EDITABLE_FIELDS = [
   "fuelType",
   "engineCc",
   "transmission",
+  "bodyType",
+  "color",
+  "condition",
+  "description",
+  "featured",
+  "status",
   "registration",
   "purchasePrice",
   "expenses",
@@ -92,6 +99,10 @@ const validateCar = (data, { partial = false } = {}) => {
     return "Please choose Automatic or Manual transmission";
   }
 
+  if (data.condition && !["New", "Used", "Certified"].includes(data.condition)) return "Please choose a valid condition";
+  if (data.status && !["Available", "Reserved", "Sold"].includes(data.status)) return "Please choose a valid availability status";
+  if (data.description != null && String(data.description).length > 3000) return "Description must be under 3000 characters";
+
   if (data.imageUrl && !/^https?:\/\//i.test(String(data.imageUrl))) {
     return "Image link must start with http:// or https://";
   }
@@ -114,6 +125,17 @@ router.get("/", optionalOwner, async (req, res) => {
   }
 });
 
+router.get("/:id", optionalOwner, async (req, res) => {
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(400).json({ message: "Invalid car id" });
+  try {
+    const projection = req.isOwner ? "" : "-purchasePrice -expenses -purchaseDate";
+    const query = req.isOwner ? { _id: req.params.id } : { _id: req.params.id, status: "Available" };
+    const car = await Car.findOne(query).select(projection);
+    if (!car) return res.status(404).json({ message: "Car not found" });
+    res.json(car);
+  } catch { res.status(500).json({ message: "Unable to load car" }); }
+});
+
 // Only owner can add cars
 router.post("/", ownerAuth, async (req, res) => {
   try {
@@ -125,6 +147,8 @@ router.post("/", ownerAuth, async (req, res) => {
     }
 
     const savedCar = await new Car(data).save();
+    const carName = `${savedCar.company} ${savedCar.model} ${savedCar.year}`.trim();
+    await createNotification({ type: "car", title: "New Car Added", message: `${carName} was added to inventory.`, link: "/inventory", dedupKey: `car-added:${savedCar._id}` });
     res.status(201).json(savedCar);
   } catch (error) {
     console.error("SAVE CAR ERROR:", error);
@@ -135,7 +159,7 @@ router.post("/", ownerAuth, async (req, res) => {
       });
     }
 
-    res.status(400).json({ message: error.message });
+    res.status(400).json({ message: "Unable to save car details" });
   }
 });
 
@@ -291,6 +315,17 @@ router.delete("/:id/images/:imageId", ownerAuth, async (req, res) => {
   }
 });
 
+router.put("/:id/images/order", ownerAuth, async (req, res) => {
+  if (!mongoose.Types.ObjectId.isValid(req.params.id) || !Array.isArray(req.body.imageIds)) return res.status(400).json({ message: "Provide an ordered list of image ids" });
+  const car = await Car.findById(req.params.id);
+  if (!car) return res.status(404).json({ message: "Car not found" });
+  const ids = req.body.imageIds.map(String);
+  if (ids.length !== car.images.length || new Set(ids).size !== ids.length || ids.some((id) => !car.images.some((image) => String(image._id) === id))) return res.status(400).json({ message: "Image order must include each saved photo exactly once" });
+  const map = new Map(car.images.map((image) => [String(image._id), image]));
+  car.images = ids.map((id) => map.get(id)); await car.save();
+  res.json({ images: car.images });
+});
+
 // Only owner can edit cars (new)
 router.put("/:id", ownerAuth, async (req, res) => {
   try {
@@ -324,40 +359,13 @@ router.put("/:id", ownerAuth, async (req, res) => {
       });
     }
 
-    res.status(400).json({ message: error.message });
+    res.status(400).json({ message: "Unable to update car" });
   }
 });
 
-// Quick sale from inventory for a completed cash sale without installments.
+// Keep legacy clients from marking stock Sold without a ledger sale.
 router.post("/:id/sell", ownerAuth, async (req, res) => {
-  try {
-    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
-      return res.status(400).json({ message: "Invalid car id" });
-    }
-
-    const salePrice = Number(req.body.salePrice);
-    if (!Number.isFinite(salePrice) || salePrice <= 0) {
-      return res.status(400).json({ message: "Enter a valid selling price" });
-    }
-
-    const car = await Car.findOneAndUpdate(
-      { _id: req.params.id, status: "Available" },
-      { $set: { status: "Sold", soldPrice: salePrice, soldAt: new Date() } },
-      { new: true, runValidators: true }
-    );
-
-    if (!car) {
-      const exists = await Car.exists({ _id: req.params.id });
-      return res.status(exists ? 409 : 404).json({
-        message: exists ? "This car is already sold" : "Car not found"
-      });
-    }
-
-    res.json(car);
-  } catch (error) {
-    console.error("QUICK CAR SALE ERROR:", error);
-    res.status(500).json({ message: "Unable to record this car sale" });
-  }
+  res.status(410).json({ message: "This endpoint is retired. Record the complete customer and payment ledger with POST /api/sales." });
 });
 
 // Only owner can delete cars

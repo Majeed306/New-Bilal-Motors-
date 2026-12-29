@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
 import { API_BASE_URL, BUSINESS } from "../config";
-import { CarFront, MessageSquareQuote, UsersRound, CalendarDays } from "lucide-react";
+import { CarFront, Images, MapPin, Phone } from "lucide-react";
 
 const tagline =
   "A wide range of new and used cars is available according to your preferences and budget. Visit Bilal Motors today for vehicles in excellent condition, quality cars, and reasonable prices.";
@@ -45,7 +45,7 @@ function PersonList({ title, people }) {
 }
 
 export default function ContactInfo() {
-  const mapUrl = "https://maps.app.goo.gl/BNPwMGRHTUYYVYt5A";
+  const mapUrl = BUSINESS.mapUrl;
   const [availableCars, setAvailableCars] = useState(null);
 
   useEffect(() => {
@@ -62,9 +62,9 @@ export default function ContactInfo() {
 
   const businessStats = [
     { label: "Stock Available Cars", value: availableCars === null ? "…" : availableCars < 0 ? "—" : availableCars.toLocaleString("en-PK"), Icon: CarFront },
-    { label: "Customers Reviews", value: "2200+", Icon: MessageSquareQuote },
-    { label: "Happy Customers", value: "2500+", Icon: UsersRound },
-    { label: "Years of Experience", value: "12", Icon: CalendarDays }
+    { label: "Photos per car", value: "Up to 8", Icon: Images },
+    { label: "Call our team", value: BUSINESS.phoneDisplay, Icon: Phone },
+    { label: "Showroom", value: "Dera Ghazi Khan", Icon: MapPin }
   ];
 
   return (

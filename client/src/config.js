@@ -30,5 +30,8 @@ export const BUSINESS = {
   phoneLocal: "03331765130",
   // International format without "+" for WhatsApp links
   whatsappNumber: "923331765130",
-  address: "Jampour Road, Near Dasti Pump, Dera Ghazi Khan, Pakistan"
+  address: "Jampur Rd, near Dasti Pump, Dera Ghazi Khan, 32200, Pakistan",
+  mapLatitude: 30.0222771,
+  mapLongitude: 70.6438738,
+  mapUrl: "https://www.google.com/maps/place/New+Bilal+Motors,+Dera+ghazi+Khan/@30.022568,70.643725,17z/data=!4m6!3m5!1s0x393ab115b9e20f43:0xf3b82476c4bca543!8m2!3d30.0222771!4d70.6438738!16s%2Fg%2F11nv04889r"
 };

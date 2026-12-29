@@ -1,13 +1,11 @@
 const round2 = (n) => Math.round(Number(n || 0) * 100) / 100;
 
-const startOfDay = (date) => {
-  const d = new Date(date);
-  d.setHours(0, 0, 0, 0);
-  return d;
-};
+const businessDateKey = (date) => new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Karachi", year: "numeric", month: "2-digit", day: "2-digit"
+}).format(new Date(date));
 
 export function getLocalDateInputValue(date = new Date()) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  return businessDateKey(date);
 }
 
 export function getCar(sale) {
@@ -26,14 +24,19 @@ export function getRegistration(sale) {
 }
 
 export function getInstallmentPaid(sale) {
-  return (sale?.payments || []).reduce(
+  const collected = (sale?.payments || []).filter((payment) => !payment.voidedAt).reduce(
     (total, payment) => total + Number(payment.amount || 0),
     0
   );
+  return Math.max(0, round2(collected - Number(sale?.installmentSchedulePaidOffset || 0)));
 }
 
 export function getPaid(sale) {
-  return Number(sale?.downPayment || 0) + getInstallmentPaid(sale);
+  const allCollectedInstallments = (sale?.payments || []).filter((payment) => !payment.voidedAt).reduce(
+    (total, payment) => total + Number(payment.amount || 0),
+    0
+  );
+  return Number(sale?.downPaymentVoid?.voidedAt ? 0 : sale?.downPayment || 0) + allCollectedInstallments;
 }
 
 export function getRemaining(sale) {
@@ -58,7 +61,7 @@ export function getSchedule(sale) {
   const amount = Number(sale.installmentAmount || 0);
   const balance = Math.max(
     0,
-    Number(sale.salePrice || 0) - Number(sale.downPayment || 0)
+    Number(sale.salePrice || 0) - Number(sale.downPaymentVoid?.voidedAt ? 0 : sale.downPayment || 0)
   );
 
   return Array.from({ length: count }, (_, index) => {
@@ -88,19 +91,19 @@ export function getSchedule(sale) {
 // Payments are applied to installments in order.
 export function getInstallmentRows(sale) {
   let pool = getInstallmentPaid(sale);
-  const today = startOfDay(new Date());
+  const today = businessDateKey(new Date());
 
   return getSchedule(sale).map((item) => {
     const paid = Math.min(item.amount, pool);
     pool = Math.max(0, pool - paid);
 
     const outstanding = Math.max(0, round2(item.amount - paid));
-    const due = startOfDay(item.dueDate);
+    const due = businessDateKey(item.dueDate);
 
     let status = "Upcoming";
     if (outstanding <= 0) status = "Paid";
     else if (due < today) status = "Overdue";
-    else if (due.getTime() === today.getTime()) status = "Due Today";
+    else if (due === today) status = "Due Today";
 
     return { ...item, paid, outstanding, status };
   });
@@ -113,7 +116,7 @@ export function getNextDueDate(sale) {
 }
 
 export function getPaymentStatus(sale) {
-  if (getRemaining(sale) === 0) return "Completed";
+  if (getRemaining(sale) === 0) return "Fully Paid";
 
   const rows = getInstallmentRows(sale);
   if (rows.some((row) => row.status === "Overdue")) return "Overdue";

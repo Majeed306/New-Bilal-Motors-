@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import axios from "axios";
 import { API_BASE_URL, resolveCarImageUrl } from "../config";
 
@@ -9,16 +9,22 @@ const money = (amount) => Number(amount || 0).toLocaleString("en-PK");
 
 // OWNER-ONLY stock management: costs, profit, edit and delete.
 function Inventory() {
+  const [searchParams] = useSearchParams();
   const [cars, setCars] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("All");
+  const [statusFilter, setStatusFilter] = useState(() => ["Available", "Reserved", "Sold"].includes(searchParams.get("status")) ? searchParams.get("status") : "All");
+  useEffect(() => { const status = searchParams.get("status"); setStatusFilter(["Available", "Reserved", "Sold"].includes(status) ? status : "All"); }, [searchParams]);
   const [sellingCar, setSellingCar] = useState(null);
   const [saleForm, setSaleForm] = useState({ name: "", fatherName: "", phone: "", address: "", salePrice: "", downPayment: "" });
   const [installmentCount, setInstallmentCount] = useState("1");
   const [firstDueDate, setFirstDueDate] = useState(() => { const date = new Date(); date.setMonth(date.getMonth() + 1); return date.toISOString().slice(0, 10); });
   const [savingSale, setSavingSale] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [existingCustomers, setExistingCustomers] = useState([]);
+  const [saleCustomerType, setSaleCustomerType] = useState("walkin");
+  const [saleCustomerId, setSaleCustomerId] = useState("");
 
   const authHeaders = () => ({
     headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
@@ -53,24 +59,30 @@ function Inventory() {
       setCars((previous) => previous.filter((item) => item._id !== car._id));
     } catch (err) {
       console.error("DELETE CAR ERROR:", err);
-      alert(err.response?.data?.message || "Unable to delete car.");
+      setNotice(err.response?.data?.message || "Unable to delete car.");
     }
   }
 
-  function openSaleForm(car) {
+  async function openSaleForm(car) {
+    setNotice("");
     setSellingCar(car);
     setSaleForm({ name: "", fatherName: "", phone: "", address: "", salePrice: String(car.askingPrice || ""), downPayment: String(car.askingPrice || "") });
-    setInstallmentCount("1");
+    setInstallmentCount(Number(car.askingPrice || 0) > 0 ? "0" : "1");
+    setSaleCustomerType("walkin");
+    setSaleCustomerId("");
+    try {
+      const response = await axios.get(`${API_BASE_URL}/dashboard/customers`, authHeaders());
+      setExistingCustomers(response.data.filter((customer) => customer.role === "customer"));
+    } catch { setExistingCustomers([]); }
   }
 
   async function sellCar(event) {
     event.preventDefault();
     if (!sellingCar) return;
     const salePrice = Number(saleForm.salePrice);
-    // Inventory's Sell action records a completed cash sale.
-    const downPayment = salePrice;
+    const downPayment = Number(saleForm.downPayment);
     if (!Number.isFinite(salePrice) || salePrice <= 0 || !Number.isFinite(downPayment) || downPayment < 0 || downPayment > salePrice) {
-      window.alert("Enter a valid sale price and a down payment between zero and the sale price.");
+      setNotice("Enter a valid sale price and a down payment between zero and the sale price.");
       return;
     }
     setSavingSale(true);
@@ -78,25 +90,29 @@ function Inventory() {
     const count = Number(installmentCount);
     if (balance > 0 && (!Number.isInteger(count) || count < 1 || !firstDueDate)) {
       setSavingSale(false);
-      window.alert("Add a valid installment count and first due date for the remaining balance.");
+      setNotice("Add a valid installment count and first due date for the remaining balance.");
       return;
     }
+    const baseAmount = Math.round((balance / count) * 100) / 100;
     const schedule = balance > 0 ? Array.from({ length: count }, (_, index) => ({
-      amount: index === count - 1 ? Number((balance - Math.floor(balance / count) * (count - 1)).toFixed(2)) : Math.floor(balance / count),
+      amount: index === count - 1 ? Number((balance - baseAmount * (count - 1)).toFixed(2)) : baseAmount,
       dueDate: (() => { const due = new Date(`${firstDueDate}T12:00:00`); due.setMonth(due.getMonth() + index); return due.toISOString().slice(0, 10); })()
     })) : [];
     try {
-      await axios.post(`${API_BASE_URL}/sales`, {
+      const saleData = {
         car: sellingCar._id,
         salePrice,
         downPayment,
-        walkInCustomer: { name: saleForm.name, fatherName: saleForm.fatherName, phone: saleForm.phone, address: saleForm.address },
         installmentSchedule: schedule
-      }, authHeaders());
+      };
+      if (saleCustomerType === "existing") saleData.customer = saleCustomerId;
+      else saleData.walkInCustomer = { name: saleForm.name, fatherName: saleForm.fatherName, phone: saleForm.phone, address: saleForm.address };
+      await axios.post(`${API_BASE_URL}/sales`, saleData, authHeaders());
       setCars((previous) => previous.map((item) => item._id === sellingCar._id ? { ...item, status: "Sold", soldPrice: salePrice, soldAt: new Date().toISOString() } : item));
       setSellingCar(null);
+      setNotice("Sale recorded successfully.");
     } catch (err) {
-      window.alert(err.response?.data?.message || "Unable to record this sale.");
+      setNotice(err.response?.data?.message || "Unable to record this sale.");
     } finally {
       setSavingSale(false);
     }
@@ -123,6 +139,7 @@ function Inventory() {
     <div className="inventory">
       <h1>Car Inventory</h1>
       <p>Manage New Bilal Motors vehicles (visible to the owner only)</p>
+      {notice && <p className="sales-inline-notice" role="status">{notice}<button type="button" onClick={() => setNotice("")} aria-label="Dismiss message">×</button></p>}
 
       <div className="inventory-stats">
         <div className="stat">
@@ -154,6 +171,7 @@ function Inventory() {
           onChange={(e) => setStatusFilter(e.target.value)}
         >
           <option value="All">All cars</option>
+          <option value="Reserved">Reserved</option>
           <option value="Available">Available only</option>
           <option value="Sold">Sold only</option>
         </select>
@@ -180,15 +198,15 @@ function Inventory() {
             const expectedProfit = Number(car.askingPrice || 0) - totalCost;
 
             return (
-              <div className="car-card" key={car._id}>
+              <div className="car-card inventory-car-card" key={car._id}>
                 {(() => {
                   const images = [
                     ...(car.images || []).map((image) => image.url),
                     car.imageUrl
                   ].filter((url, index, urls) => url && urls.indexOf(url) === index);
                   return images.length > 0 ? (
-                    <div className="car-image-gallery">
-                      {images.map((url, index) => (
+                    <div className="car-image-gallery inventory-car-gallery">
+                      {images.slice(0, 3).map((url, index) => (
                         <img
                           key={url}
                           src={resolveCarImageUrl(url)}
@@ -262,12 +280,19 @@ function Inventory() {
               <span>Purchase price <strong>Rs. {money(sellingCar.purchasePrice)}</strong></span>
               <span>Expenses <strong>Rs. {money(sellingCar.expenses)}</strong></span>
             </div>
+            <label>Customer type<select value={saleCustomerType} onChange={(e) => setSaleCustomerType(e.target.value)}><option value="walkin">New walk-in customer</option><option value="existing">Existing customer</option></select></label>
+            {saleCustomerType === "existing" ? <label>Customer<select required value={saleCustomerId} onChange={(e) => setSaleCustomerId(e.target.value)}><option value="">Select customer</option>{existingCustomers.map((customer) => <option key={customer._id} value={customer._id}>{customer.name} · {customer.phone}</option>)}</select></label> :
             <div className="sale-modal-fields">
               <label>Customer name<input required value={saleForm.name} onChange={(e) => setSaleForm({ ...saleForm, name: e.target.value })} /></label>
               <label>Father’s name<input value={saleForm.fatherName} onChange={(e) => setSaleForm({ ...saleForm, fatherName: e.target.value })} /></label>
               <label>Mobile number<input required type="tel" value={saleForm.phone} onChange={(e) => setSaleForm({ ...saleForm, phone: e.target.value })} /></label>
               <label>Address<input value={saleForm.address} onChange={(e) => setSaleForm({ ...saleForm, address: e.target.value })} /></label>
-              <label>Sale price (Rs.)<input required type="number" min="1" value={saleForm.salePrice} onChange={(e) => setSaleForm({ ...saleForm, salePrice: e.target.value })} /></label>
+            </div>}
+            <label>Sale price (Rs.)<input required type="number" min="1" value={saleForm.salePrice} onChange={(e) => setSaleForm({ ...saleForm, salePrice: e.target.value })} /></label>
+            <div className="sale-modal-fields">
+              <label>Down payment (Rs.)<input required type="number" min="0" max={saleForm.salePrice} value={saleForm.downPayment} onChange={(e) => setSaleForm({ ...saleForm, downPayment: e.target.value })} /></label>
+              <label>Number of installments<select value={installmentCount} onChange={(e) => { const value = e.target.value; setInstallmentCount(value); setSaleForm((current) => ({ ...current, downPayment: value === "0" ? current.salePrice : (Number(current.downPayment) >= Number(current.salePrice) ? "0" : current.downPayment) })); }}><option value="0">0 · Full cash</option>{Array.from({ length: 60 }, (_, index) => <option key={index + 1} value={String(index + 1)}>{index + 1} installment{index ? "s" : ""}</option>)}</select></label>
+              {Number(installmentCount) > 0 && <label>First installment due date<input required type="date" value={firstDueDate} onChange={(e) => setFirstDueDate(e.target.value)} /></label>}
             </div>
             <p className="sale-modal-balance">Profit / loss: <strong className={Number(saleForm.salePrice || 0) - Number(sellingCar.purchasePrice || 0) - Number(sellingCar.expenses || 0) < 0 ? "loss-text" : "profit-text"}>Rs. {money(Number(saleForm.salePrice || 0) - Number(sellingCar.purchasePrice || 0) - Number(sellingCar.expenses || 0))}</strong></p>
             <div className="card-actions"><button className="sell-car-button" type="submit" disabled={savingSale}>{savingSale ? "Saving sale…" : "Save Sale"}</button><button type="button" onClick={() => setSellingCar(null)}>Cancel</button></div>

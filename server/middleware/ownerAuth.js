@@ -1,7 +1,8 @@
 
 import jwt from "jsonwebtoken";
+import User from "../models/User.js";
 
-const ownerAuth = (req, res, next) => {
+const ownerAuth = async (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;
 
@@ -18,13 +19,17 @@ const ownerAuth = (req, res, next) => {
       process.env.JWT_SECRET
     );
 
-    if (decoded.role !== "owner") {
+    const user = await User.findById(decoded.id).select("role tokenVersion");
+    if (!user || (decoded.ver ?? 0) !== (user.tokenVersion || 0)) {
+      return res.status(401).json({ message: "Session expired. Please login again." });
+    }
+    if (user.role !== "owner") {
       return res.status(403).json({
         message: "Only owner can perform this action"
       });
     }
 
-    req.user = decoded;
+    req.user = { ...decoded, role: user.role };
 
     next();
 

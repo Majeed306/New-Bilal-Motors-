@@ -5,7 +5,10 @@
   "scripts": {
     "start": "node server.js",
     "dev": "nodemon server.js",
-    "create-owner": "node scripts/createOwner.js"
+    "create-owner": "node scripts/createOwner.js",
+    "migrate-customer-phones": "node scripts/migrateCustomerPhones.js",
+    "migrate-schedules": "node scripts/migrateSchedules.js",
+    "test": "node --test"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

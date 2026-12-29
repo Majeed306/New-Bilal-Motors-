@@ -44,6 +44,12 @@ const carSchema = new mongoose.Schema(
       default: ""
     },
 
+    bodyType: { type: String, default: "" },
+    color: { type: String, default: "" },
+    condition: { type: String, enum: ["New", "Used", "Certified", ""], default: "Used" },
+    description: { type: String, default: "", maxlength: 3000 },
+    featured: { type: Boolean, default: false },
+
     registration: {
       type: String,
       unique: true,
@@ -100,7 +106,7 @@ const carSchema = new mongoose.Schema(
 
     status: {
       type: String,
-      enum: ["Available", "Sold"],
+      enum: ["Available", "Reserved", "Sold"],
       default: "Available"
     },
 

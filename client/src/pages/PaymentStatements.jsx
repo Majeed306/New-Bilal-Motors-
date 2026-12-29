@@ -1,11 +1,13 @@
 
 import { useEffect, useState } from "react";
-import { API_BASE_URL } from "../config";
+import { useSearchParams } from "react-router-dom";
+import { API_BASE_URL, BUSINESS } from "../config";
 import { getCarName, getInstallmentRows, getRegistration } from "../utils/installments";
 
 const API = API_BASE_URL;
 
 function PaymentStatements() {
+  const [searchParams] = useSearchParams();
   const [sales, setSales] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -19,12 +21,12 @@ function PaymentStatements() {
     date ? new Date(date).toLocaleDateString("en-PK") : "N/A";
 
   function getTotalPaid(sale) {
-    const additionalPayments = (sale.payments || []).reduce(
+    const additionalPayments = (sale.payments || []).filter((payment) => !payment.voidedAt).reduce(
       (total, payment) => total + Number(payment.amount || 0),
       0
     );
 
-    return Number(sale.downPayment || 0) + additionalPayments;
+    return Number(sale.downPaymentVoid?.voidedAt ? 0 : sale.downPayment || 0) + additionalPayments;
   }
 
   function getBalance(sale) {
@@ -64,6 +66,7 @@ function PaymentStatements() {
   }, []);
 
   const filteredSales = sales.filter((sale) => {
+    if (searchParams.get("filter") === "outstanding" && getBalance(sale) <= 0) return false;
     const customer = sale.customer?.name || "";
     const email = sale.customer?.email || "";
     const phone = sale.customer?.phone || "";
@@ -390,7 +393,7 @@ function PaymentStatements() {
           </div>
         ) : filteredSales.length === 0 ? (
           <div className="statement-empty">
-            No customer statements found.
+            {searchParams.get("filter") === "outstanding" ? "No customer balances are outstanding." : "No customer statements found."}
           </div>
         ) : (
           filteredSales.map((sale) => {
@@ -414,8 +417,7 @@ function PaymentStatements() {
                   <h2>CUSTOMER PAYMENT STATEMENT</h2>
 
                   <p>
-                    Jampour Road, Near Dasti Pump,
-                    Dera Ghazi Khan, Pakistan
+                    {BUSINESS.address}
                   </p>
 
                   <p>Owner: Abdul Rasheed Pathan</p>
@@ -542,7 +544,7 @@ function PaymentStatements() {
                       <td>Down Payment</td>
                     </tr>
 
-                    {(sale.payments || []).map((payment, index) => (
+                    {(sale.payments || []).filter((payment) => !payment.voidedAt).map((payment, index) => (
                       <tr key={payment._id || index}>
                         <td>{index + 2}</td>
                         <td>{payment.receiptNumber || "N/A"}</td>

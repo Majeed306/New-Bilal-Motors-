@@ -9,6 +9,11 @@ import authRoutes from "./routes/authRoutes.js";
 import dashboardRoutes from "./routes/dashboardRoutes.js";
 import saleRoutes from "./routes/saleRoutes.js";
 import followUpRoutes from "./routes/followUpRoutes.js";
+import reviewRoutes from "./routes/reviewRoutes.js";
+import purchaseRequestRoutes from "./routes/purchaseRequestRoutes.js";
+import wishlistRoutes from "./routes/wishlistRoutes.js";
+import enquiryRoutes from "./routes/enquiryRoutes.js";
+import notificationRoutes from "./routes/notificationRoutes.js";
 
 dotenv.config();
 
@@ -24,6 +29,8 @@ if (process.env.JWT_SECRET.length < 32) {
 
 const app = express();
 
+if (process.env.TRUST_PROXY === "true") app.set("trust proxy", 1);
+
 // Security headers
 app.use(helmet());
 
@@ -33,9 +40,14 @@ const allowedOrigins = (process.env.CLIENT_ORIGIN || "")
   .map((origin) => origin.trim())
   .filter(Boolean);
 
+if (process.env.NODE_ENV === "production" && allowedOrigins.length === 0) {
+  console.error("Configuration error: CLIENT_ORIGIN must be set in production.");
+  process.exit(1);
+}
+
 app.use(
   cors({
-    origin: allowedOrigins.length > 0 ? allowedOrigins : true
+    origin: allowedOrigins.length > 0 ? allowedOrigins : ["http://localhost:5173"]
   })
 );
 
@@ -58,6 +70,11 @@ app.use("/api/auth", authRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/sales", saleRoutes);
 app.use("/api/follow-ups", followUpRoutes);
+app.use("/api/reviews", reviewRoutes);
+app.use("/api/purchase-requests", purchaseRequestRoutes);
+app.use("/api/wishlist", wishlistRoutes);
+app.use("/api/enquiries", enquiryRoutes);
+app.use("/api/notifications", notificationRoutes);
 
 // Unknown API route
 app.use("/api", (req, res) => {

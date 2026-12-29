@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from "react";
-import { API_BASE_URL } from "../config";
-import { getSchedule } from "../utils/installments";
+import { API_BASE_URL, BUSINESS } from "../config";
+import { getInstallmentRows, getSchedule } from "../utils/installments";
 
 const API = API_BASE_URL;
 
@@ -258,6 +258,8 @@ function Sales() {
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
+    const [actionNotice, setActionNotice] = useState("");
+    const notify = (message) => setActionNotice(String(message || ""));
 
     const [carType, setCarType] = useState("inventory");
     const [customerType, setCustomerType] = useState("existing");
@@ -285,7 +287,8 @@ function Sales() {
         customer: "",
         salePrice: "",
         downPayment: "",
-        numberOfInstallments: "1"
+        numberOfInstallments: "1",
+        saleDate: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Karachi" })
     });
 
     const [installments, setInstallments] = useState([
@@ -294,6 +297,10 @@ function Sales() {
 
     const [paymentForms, setPaymentForms] = useState({});
     const [receiptData, setReceiptData] = useState(null);
+    const [editingSale, setEditingSale] = useState(null);
+    const [editSalePrice, setEditSalePrice] = useState("");
+    const [editDownPayment, setEditDownPayment] = useState("");
+    const [editSchedule, setEditSchedule] = useState([]);
 
     const money = (amount) =>
         Number(amount || 0).toLocaleString("en-PK");
@@ -313,8 +320,8 @@ function Sales() {
     );
 
     const getPaid = (sale) =>
-        Number(sale.downPayment || 0) +
-        (sale.payments || []).reduce(
+        Number(sale.downPaymentVoid?.voidedAt ? 0 : sale.downPayment || 0) +
+        (sale.payments || []).filter((payment) => !payment.voidedAt).reduce(
             (total, payment) => total + Number(payment.amount || 0),
             0
         );
@@ -428,7 +435,10 @@ function Sales() {
 
         setForm((previous) => ({
             ...previous,
-            numberOfInstallments: value
+            numberOfInstallments: value,
+            downPayment: count === 0
+                ? (previous.salePrice || previous.downPayment)
+                : (previous.numberOfInstallments === "0" && Number(previous.downPayment) === Number(previous.salePrice) ? "0" : previous.downPayment)
         }));
 
         setInstallments((previous) =>
@@ -502,7 +512,8 @@ function Sales() {
             customer: "",
             salePrice: "",
             downPayment: "",
-            numberOfInstallments: "1"
+            numberOfInstallments: "1",
+            saleDate: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Karachi" })
         });
 
         setInstallments([{ amount: "", dueDate: "" }]);
@@ -525,12 +536,12 @@ function Sales() {
             downPayment < 0 ||
             downPayment > salePrice
         ) {
-            alert("Please enter a valid sale price and down payment.");
+            notify("Please enter a valid sale price and down payment.");
             return;
         }
 
         if (carType === "inventory" && !form.car) {
-            alert("Please select an available inventory car.");
+            notify("Please select an available inventory car.");
             return;
         }
 
@@ -541,7 +552,7 @@ function Sales() {
                 !manualCar.year ||
                 manualCar.purchaseCost === ""
             ) {
-                alert("Please enter car company, model, year and purchase cost.");
+                notify("Please enter car company, model, year and purchase cost.");
                 return;
             }
 
@@ -550,7 +561,7 @@ function Sales() {
                 Number(manualCar.purchaseCost) < 0 ||
                 (manualCar.expenses !== "" && (!Number.isFinite(Number(manualCar.expenses)) || Number(manualCar.expenses) < 0))
             ) {
-                alert("Please enter a valid purchase cost and expenses.");
+                notify("Please enter a valid purchase cost and expenses.");
                 return;
             }
 
@@ -561,29 +572,29 @@ function Sales() {
                 year < 1900 ||
                 year > new Date().getFullYear() + 1
             ) {
-                alert("Please enter a valid car manufacturing year.");
+                notify("Please enter a valid car manufacturing year.");
                 return;
             }
         }
 
         if (!Number.isInteger(count) || count < 0 || count > 60) {
-            alert("Please select a valid number of installments (0–60).");
+            notify("Please select a valid number of installments (0–60).");
             return;
         }
 
         if (balance > 0 && count === 0) {
-            alert("Please select at least one installment.");
+            notify("Please select at least one installment.");
             return;
         }
 
         if (balance === 0 && count !== 0) {
-            alert("Select 0 installments because the full amount is paid upfront.");
+            notify("Select 0 installments because the full amount is paid upfront.");
             return;
         }
 
         if (balance > 0) {
             if (installments.length !== count) {
-                alert("Please check the number of installment rows.");
+                notify("Please check the number of installment rows.");
                 return;
             }
 
@@ -592,18 +603,18 @@ function Sales() {
                     !installments[i].amount ||
                     Number(installments[i].amount) <= 0
                 ) {
-                    alert(`Enter a valid amount for installment ${i + 1}.`);
+                    notify(`Enter a valid amount for installment ${i + 1}.`);
                     return;
                 }
 
                 if (!installments[i].dueDate) {
-                    alert(`Select a due date for installment ${i + 1}.`);
+                    notify(`Select a due date for installment ${i + 1}.`);
                     return;
                 }
             }
 
             if (Math.abs(balanceDifference) > 0.01) {
-                alert(`Installment total must equal Rs. ${money(balance)}.`);
+                notify(`Installment total must equal Rs. ${money(balance)}.`);
                 return;
             }
 
@@ -612,7 +623,7 @@ function Sales() {
                     new Date(installments[i].dueDate + "T00:00:00") <
                     new Date(installments[i - 1].dueDate + "T00:00:00")
                 ) {
-                    alert(
+                    notify(
                         "Please arrange installment dates in chronological order."
                     );
                     return;
@@ -625,13 +636,13 @@ function Sales() {
                 !walkInCustomer.name.trim() ||
                 !walkInCustomer.phone.trim()
             ) {
-                alert(
+                notify(
                     "Please enter the walk-in customer's name and mobile number."
                 );
                 return;
             }
         } else if (!form.customer) {
-            alert("Please select a customer.");
+            notify("Please select a customer.");
             return;
         }
 
@@ -649,6 +660,7 @@ function Sales() {
             const salePayload = {
                 salePrice,
                 downPayment,
+                saleDate: form.saleDate,
                 installmentSchedule: schedule
             };
 
@@ -688,13 +700,13 @@ function Sales() {
                 throw new Error(data.message || "Unable to create sale");
             }
 
-            alert("Car sale recorded successfully!");
+            notify("Car sale recorded successfully!");
 
             resetForm();
             await loadData();
 
         } catch (err) {
-            alert(err.message);
+            notify(err.message);
         } finally {
             setSaving(false);
         }
@@ -712,6 +724,56 @@ function Sales() {
         }));
     }
 
+    async function saleAction(sale, action) {
+        const token = localStorage.getItem("token");
+        const headers = { "Content-Type": "application/json", Authorization: `Bearer ${token}` };
+        try {
+            if (action === "edit") {
+                setEditingSale(sale);
+                setEditSalePrice(String(sale.salePrice));
+                setEditDownPayment(String(sale.downPaymentVoid?.voidedAt ? 0 : sale.downPayment));
+                setEditSchedule(getInstallmentRows(sale).filter((row) => row.outstanding > 0).map((row) => ({ amount: String(row.outstanding), dueDate: new Date(row.dueDate).toISOString().slice(0, 10) })));
+                return;
+            } else if (action === "cancel") {
+                const reason = window.prompt("Why are you cancelling this sale?");
+                if (!reason?.trim() || !window.confirm("Cancel and retain this sale in the audit history?")) return;
+                const response = await fetch(`${API}/sales/${sale._id}`, { method: "DELETE", headers, body: JSON.stringify({ reason }) });
+                const data = await response.json(); if (!response.ok) throw new Error(data.message);
+            } else {
+                const reason = window.prompt("Why are you voiding this payment?");
+                if (!reason?.trim() || !window.confirm("Void this payment? It will remain in the audit history.")) return;
+                const response = await fetch(`${API}/sales/${sale._id}/payments/${action}`, { method: "DELETE", headers, body: JSON.stringify({ reason }) });
+                const data = await response.json(); if (!response.ok) throw new Error(data.message);
+            }
+            await loadData();
+        } catch (error) { notify(error.message || "Unable to update sale"); }
+    }
+
+    async function saveSaleEdit(event) {
+        event.preventDefault();
+        if (!editingSale) return;
+        const headers = { "Content-Type": "application/json", Authorization: `Bearer ${localStorage.getItem("token")}` };
+        const schedule = editSchedule.map((row) => ({ amount: Number(row.amount), dueDate: row.dueDate }));
+        try {
+            const response = await fetch(`${API}/sales/${editingSale._id}`, { method: "PUT", headers, body: JSON.stringify({ salePrice: Number(editSalePrice), downPayment: Number(editDownPayment), installmentSchedule: schedule }) });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.message || "Unable to update sale.");
+            setEditingSale(null);
+            notify("Sale and installment schedule updated.");
+            await loadData();
+        } catch (editError) { notify(editError.message || "Unable to update sale."); }
+    }
+
+    function printAgreement(sale) {
+        const escape = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+        const car = sale.car || sale.carDetails || {};
+        const rows = (sale.installmentSchedule || []).map((row) => `<tr><td>${escape(row.installmentNumber)}</td><td>Rs. ${money(row.amount)}</td><td>${escape(new Date(row.dueDate).toLocaleDateString("en-PK", { timeZone: "Asia/Karachi" }))}</td></tr>`).join("");
+        const win = window.open("", "_blank", "width=850,height=900");
+        if (!win) { notify("Allow pop-ups to print the sale agreement."); return; }
+        win.document.write(`<!doctype html><title>Sale Agreement</title><style>body{font:16px Arial;margin:40px;color:#172033}h1{text-align:center}table{width:100%;border-collapse:collapse}td,th{border:1px solid #999;padding:9px;text-align:left}.sign{display:flex;justify-content:space-between;margin-top:90px}</style><h1>NEW BILAL MOTORS</h1><h2>Vehicle Sale Agreement</h2><p>Date: ${escape(new Date(sale.saleDate || sale.createdAt).toLocaleDateString("en-PK", { timeZone: "Asia/Karachi" }))}</p><p>Customer: ${escape(sale.customer?.name)}</p><p>Phone: ${escape(sale.customer?.phone)}</p><p>Vehicle: ${escape(`${car.company || ""} ${car.model || ""} ${car.year || ""}`)}</p><p>Registration: ${escape(car.registration || "Not registered")}</p><p>Total price: Rs. ${money(sale.salePrice)}</p><p>Down payment: Rs. ${money(sale.downPayment)}</p><p>Balance: Rs. ${money(Math.max(0, sale.salePrice - getPaid(sale)))}</p><h3>Installment Schedule</h3><table><thead><tr><th>No.</th><th>Amount</th><th>Due date</th></tr></thead><tbody>${rows || "<tr><td colspan=3>Paid in full</td></tr>"}</tbody></table><div class="sign"><span>Customer signature __________________</span><span>Dealer signature __________________</span></div>`);
+        win.document.close(); win.focus(); win.print();
+    }
+
     async function recordPayment(e, sale) {
         e.preventDefault();
 
@@ -720,12 +782,12 @@ function Sales() {
         const amount = Number(paymentForm.amount);
 
         if (!amount || amount <= 0) {
-            alert("Please enter a valid payment amount");
+            notify("Please enter a valid payment amount");
             return;
         }
 
         if (amount > getRemaining(sale)) {
-            alert("Payment cannot exceed the remaining balance");
+            notify("Payment cannot exceed the remaining balance");
             return;
         }
 
@@ -791,12 +853,12 @@ function Sales() {
 
             await loadData();
 
-            alert(
+            notify(
                 "Payment recorded successfully! Your receipt is ready to print."
             );
 
         } catch (err) {
-            alert(err.message);
+            notify(err.message);
         }
     }
 
@@ -889,6 +951,20 @@ function Sales() {
 
     return (
         <div className="admin-dashboard sales-page">
+            {actionNotice && <div className="sales-inline-notice" role="status"><span>{actionNotice}</span><button type="button" aria-label="Dismiss message" onClick={() => setActionNotice("")}>×</button></div>}
+            {editingSale && <div className="sale-edit-backdrop"><form className="sale-edit-dialog" role="dialog" aria-modal="true" aria-labelledby="sale-edit-title" onSubmit={saveSaleEdit}>
+                <h2 id="sale-edit-title">Edit sale and schedule</h2>
+                <label>Sale price<input type="number" min="1" step="1" value={editSalePrice} onChange={(event) => setEditSalePrice(event.target.value)} required /></label>
+                <label>Down payment<input type="number" min="0" step="1" value={editDownPayment} onChange={(event) => setEditDownPayment(event.target.value)} required /></label>
+                <div className="sale-edit-schedule-heading"><strong>Installment schedule</strong><button type="button" onClick={() => setEditSchedule((rows) => [...rows, { amount: "", dueDate: "" }])}>Add installment</button></div>
+                {editSchedule.map((row, index) => <div className="sale-edit-row" key={"edit-" + index}>
+                    <label>Amount<input type="number" min="0.01" step="0.01" value={row.amount} onChange={(event) => setEditSchedule((rows) => rows.map((item, i) => i === index ? { ...item, amount: event.target.value } : item))} required /></label>
+                    <label>Due date<input type="date" value={row.dueDate} onChange={(event) => setEditSchedule((rows) => rows.map((item, i) => i === index ? { ...item, dueDate: event.target.value } : item))} required /></label>
+                    <button type="button" aria-label={"Remove installment " + (index + 1)} onClick={() => setEditSchedule((rows) => rows.filter((_, i) => i !== index))}>Remove</button>
+                </div>)}
+                <p>Adjust the remaining balance after payments already received. Past receipts remain in the history.</p>
+                <div className="sale-edit-actions"><button type="button" onClick={() => setEditingSale(null)}>Cancel</button><button type="submit">Save sale</button></div>
+            </form></div>}
 
             <style>{`
 
@@ -1110,6 +1186,15 @@ function Sales() {
                 .sales-page .sale-record-card h3 {
                     color: #1E293B;
                 }
+
+                .sales-page .sale-record-actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:16px 0 22px; }
+                .sales-page .sale-record-actions .sale-action-button { display:inline-flex; align-items:center; justify-content:center; min-height:42px; margin:0; padding:10px 15px; border:1px solid transparent; border-radius:8px; font-size:14px; font-weight:700; line-height:1.25; cursor:pointer; }
+                .sales-page .sale-record-actions .sale-edit-button { color:#fff; background:#2563eb; }
+                .sales-page .sale-record-actions .sale-edit-button:hover { background:#1d4ed8; }
+                .sales-page .sale-record-actions .sale-cancel-button { color:#b91c1c; background:#fff; border-color:#fecaca; }
+                .sales-page .sale-record-actions .sale-cancel-button:hover { background:#fef2f2; }
+                .sales-page .sale-record-actions .sale-print-button { color:#1d4ed8; background:#eff6ff; border-color:#bfdbfe; }
+                .sales-page .sale-record-actions .sale-print-button:hover { background:#dbeafe; }
 
                 .sales-page .sale-history-row {
                     padding: 12px 0;
@@ -1797,6 +1882,11 @@ function Sales() {
                             <div className="sale-grid">
 
                                 <div className="sale-field">
+                                    <label>Sale Date</label>
+                                    <input name="saleDate" type="date" value={form.saleDate} onChange={handleChange} required />
+                                </div>
+
+                                <div className="sale-field">
                                     <label>Total Selling Price (PKR)</label>
 
                                     <input
@@ -1825,15 +1915,9 @@ function Sales() {
                                 </div>
 
                                 <div className="sale-field full">
-                                    {remainingToSchedule === 0 && form.salePrice !== "" ? (
-                                        <>
-                                            <label>Payment Plan</label>
-                                            <div className="full-payment-notice">Full cash payment — no installments needed.</div>
-                                        </>
-                                    ) : (
-                                        <>
-                                            <label>Number of Installments</label>
-                                            <CustomSelect
+                                    <>
+                                        <label>Number of Installments</label>
+                                        <CustomSelect
                                                 id="installment-count"
                                                 value={form.numberOfInstallments}
                                                 onChange={handleInstallmentCount}
@@ -1846,9 +1930,9 @@ function Sales() {
                                                         label: `${index + 1} Installment${index === 0 ? "" : "s"}`
                                                     }))
                                                 ]}
-                                            />
-                                        </>
-                                    )}
+                                        />
+                                        {remainingToSchedule === 0 && form.salePrice !== "" && <div className="full-payment-notice">Full cash payment — 0 installments.</div>}
+                                    </>
                                 </div>
 
                             </div>
@@ -2044,10 +2128,13 @@ function Sales() {
                                     <p>Sale Price: Rs. {money(sale.salePrice)}</p>
 
                                     <p>Down Payment: Rs. {money(sale.downPayment)}</p>
+                                    <p>Sale Date: {new Date(sale.saleDate || sale.createdAt).toLocaleDateString("en-PK", { timeZone: "Asia/Karachi" })}</p>
 
                                     <p>Total Paid: Rs. {money(getPaid(sale))}</p>
 
                                     <p>Remaining Balance: Rs. {money(remaining)}</p>
+                                    <p className={remaining === 0 ? "sale-fully-paid" : "sale-payment-active"}>Payment Status: {remaining === 0 ? "Fully Paid" : "Active"}</p>
+                                    <div className="card-actions sale-record-actions"><button className="sale-action-button sale-edit-button" type="button" onClick={() => saleAction(sale, "edit")}>Edit Sale / Schedule</button><button className="sale-action-button sale-cancel-button" type="button" onClick={() => saleAction(sale, "cancel")}>Cancel Sale</button><button className="sale-action-button sale-print-button" type="button" onClick={() => printAgreement(sale)}>Print Sale Agreement</button></div>
 
                                     <h3>Installment Schedule</h3>
 
@@ -2115,6 +2202,7 @@ function Sales() {
                                                 {payment.receiptNumber && (
                                                     <p>Receipt: {payment.receiptNumber}</p>
                                                 )}
+                                                <button type="button" onClick={() => saleAction(sale, payment._id)}>Void payment</button>
 
                                             </div>
 
@@ -2138,7 +2226,8 @@ function Sales() {
 
                                                         <input
                                                             type="number"
-                                                            min="1"
+                                                            min="0.01"
+                                                            step="0.01"
                                                             max={remaining}
                                                             value={paymentForm.amount || ""}
                                                             onChange={(e) =>
@@ -2209,7 +2298,7 @@ function Sales() {
                                     ) : (
 
                                         <h3 style={{ color: "#16A34A" }}>
-                                            Payment Completed
+                                            Fully Paid
                                         </h3>
 
                                     )}
@@ -2239,8 +2328,7 @@ function Sales() {
                     <p>Car Sales & Installment Management</p>
 
                     <p>
-                        Jampour Road, Near Dasti Pump,
-                        Dera Ghazi Khan, Pakistan
+                        {BUSINESS.address}
                     </p>
 
                     <p>Owner: Abdul Rasheed Pathan</p>

@@ -79,7 +79,7 @@ router.post("/", ownerAuth, async (req, res) => {
     console.error("CREATE FOLLOW-UP ERROR:", error);
 
     res.status(400).json({
-      message: error.message
+      message: "Unable to save follow-up"
     });
   }
 });
@@ -144,9 +144,16 @@ router.put("/:id", ownerAuth, async (req, res) => {
     console.error("UPDATE FOLLOW-UP ERROR:", error);
 
     res.status(400).json({
-      message: error.message
+      message: "Unable to update follow-up"
     });
   }
+});
+
+router.delete("/:id", ownerAuth, async (req, res) => {
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(400).json({ message: "Invalid follow-up id" });
+  const deleted = await FollowUp.findByIdAndDelete(req.params.id);
+  if (!deleted) return res.status(404).json({ message: "Follow-up not found" });
+  res.json({ message: "Follow-up deleted" });
 });
 
 export default router;

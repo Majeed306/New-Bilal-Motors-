@@ -29,6 +29,11 @@ const userSchema = new mongoose.Schema(
       trim: true
     },
 
+    phoneNormalized: {
+      type: String,
+      default: undefined
+    },
+
     address: {
       type: String,
       default: "",
@@ -38,6 +43,8 @@ const userSchema = new mongoose.Schema(
     password: {
       type: String
     },
+
+    tokenVersion: { type: Number, default: 0 },
 
     role: {
       type: String,
@@ -49,10 +56,13 @@ const userSchema = new mongoose.Schema(
       type: String,
       enum: ["registered", "walk-in"],
       default: "registered"
-    }
+    },
+    wishlistCars: [{ type: mongoose.Schema.Types.ObjectId, ref: "Car" }]
   },
   { timestamps: true }
 );
+
+userSchema.index({ phoneNormalized: 1 }, { unique: true, sparse: true });
 
 const User = mongoose.model("User", userSchema);
 

@@ -6,4 +6,5 @@ coverage/
 !.env.example
 server/.env
 client/.env
+server/backups/
 npm-debug.log*

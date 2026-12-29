@@ -15,12 +15,16 @@ React/Vite client and an Express/MongoDB API.
    - `JWT_SECRET` – a long random value, **at least 32 characters**
    - `CLIENT_ORIGIN` – the website address allowed to call the API
      (for local work: `http://localhost:5173`)
+   - `TWILIO_API_KEY_SID`, `TWILIO_API_KEY_SECRET` and
+     `TWILIO_VERIFY_SERVICE_SID` – Twilio Verify settings used to send and
+     verify customer phone OTPs for optional registration verification and
+     SMS password recovery. Registration works when Twilio is not configured.
    - `OWNER_NAME`, `OWNER_EMAIL`, `OWNER_PASSWORD` (12+ characters) for the
      first owner account
 2. Install and start the API:
 
    ```powershell
-   cd C:\Users\ut\Bilal-Motors-updated\Bilal-Motors\server
+   cd server
    npm install
    npm run dev
    ```
@@ -28,7 +32,7 @@ React/Vite client and an Express/MongoDB API.
 3. In a second terminal, install and start the client:
 
    ```powershell
-   cd C:\Users\ut\Bilal-Motors-updated\Bilal-Motors\client
+   cd client
    npm install
    npm run dev
    ```
@@ -42,18 +46,30 @@ Car photos can be uploaded as JPEG, PNG, or WebP files (up to 5 MB each, 8
 photos per car). They are stored in MongoDB GridFS. If the API is behind a
 reverse proxy or public hostname, set `PUBLIC_API_ORIGIN` in `server/.env` to
 the externally reachable API origin, such as `https://api.example.com`.
+If hosted behind one trusted reverse proxy, set `TRUST_PROXY=true` so login
+rate limits use the client address supplied by that proxy.
+
+After updating an existing database, run `npm run migrate-customer-phones`
+from `server` once. It canonicalizes existing phone numbers and stops for
+manual review if two records resolve to the same number. Back up the database
+before running migrations.
 
 ## Create the owner account
 
 After MongoDB is running and the server environment values are set, run once:
 
 ```powershell
-cd C:\Users\ut\Bilal-Motors-updated\Bilal-Motors\server
+cd server
 npm run create-owner
 ```
 
 The owner creation script stops if the configured email already belongs to an
 account; it does not silently promote an existing customer.
+
+After signing in, open **Settings → Password recovery phone** and verify a
+mobile number you control. Password recovery uses that number through Twilio
+Verify. An owner account without a verified recovery phone cannot use SMS
+password recovery.
 
 ## Pages
 
@@ -61,6 +77,7 @@ account; it does not silently promote an existing customer.
 | --- | --- |
 | Home (available cars, WhatsApp button) | Everyone |
 | Login / Register | Everyone |
+| My Account (sales, balance, receipts, password change) | Customer |
 | Dashboard, Inventory, Add/Edit Car, Customers, Sales, Receipts, Installment reports, Due tracker, Follow-ups | Owner only |
 
 Business name, owner, phone and address are set in one place:
@@ -74,14 +91,55 @@ Business name, owner, phone and address are set in one place:
 - Customers and visitors never receive purchase price or expenses; the API
   only sends those to a logged-in owner.
 - Login is limited to 10 attempts per 15 minutes per connection.
+- A customer can optionally verify their phone by SMS OTP during registration.
+  SMS password recovery requires phone verification. If that
+  number belongs to a walk-in record, registration promotes that same record,
+  preserving its sales and payment history.
+- Voided payments, down payments, and cancelled sales remain stored with the
+  owner, timestamp, and reason. Voided amounts are omitted from current totals.
+- `.env`, `.env.*`, and local environment files are ignored by Git. Never put
+  real credentials in source code, documentation, or a shared archive.
 
 ## Production client build
 
 ```powershell
-cd C:\Users\ut\Bilal-Motors-updated\Bilal-Motors\client
+cd client
 npm run build
 ```
 
 The generated static site is in `client/dist`. Deploy it behind a web server
 that serves `index.html` for client-side routes, and set `VITE_API_URL`
 before building.
+
+## Checks and backups
+
+Run the server unit tests with `npm test` from `server`, and run
+`npm run build` from `client` before deploying.
+
+Schedule regular MongoDB backups and verify that a backup can be restored.
+For self-managed MongoDB, install MongoDB Database Tools and schedule
+`server/scripts/backupMongo.ps1` once per day in Windows Task Scheduler. The
+script reads `MONGO_URI` from the process environment or `server/.env`, writes
+compressed, timestamped archives under `server/backups` and checks that each
+archive is present and non-empty. It does not delete old archives; choose and
+apply a retention period that fits available storage. Keep another copy
+outside this computer and restrict access because backups
+contain customer and financial records. For Atlas, configure Atlas automated
+backups as well.
+
+To schedule it, create a daily Task Scheduler task with **Start a program**:
+use `powershell.exe` as the program and pass
+`-NoProfile -ExecutionPolicy Bypass -File "C:\path\to\Bilal-Motors\server\scripts\backupMongo.ps1"`
+as arguments. Run it under the Windows account that can read `server/.env`
+and access MongoDB; set the start-in folder to the project’s `server` folder.
+
+At least quarterly, restore a recent archive into an isolated test MongoDB
+instance or a uniquely named test database. Point `RESTORE_TEST_URI` at that
+test environment and run:
+
+```powershell
+mongorestore --gzip --archive="path-to-backup.archive.gz" --nsFrom="bilal-motors.*" --nsTo="bilal-motors-restore-check.*" --uri="$env:RESTORE_TEST_URI"
+```
+
+Confirm the collections and sample records are present, then remove the test
+database. Never restore into the production database.

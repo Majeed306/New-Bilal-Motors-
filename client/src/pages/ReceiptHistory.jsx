@@ -1,11 +1,13 @@
 
 import { useEffect, useMemo, useState } from "react";
-import { API_BASE_URL } from "../config";
+import { useSearchParams } from "react-router-dom";
+import { API_BASE_URL, BUSINESS } from "../config";
 import { getCar, getCarName, getRegistration } from "../utils/installments";
 
 const API = API_BASE_URL;
 
 function ReceiptHistory() {
+  const [searchParams] = useSearchParams();
   const [receipts, setReceipts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -48,10 +50,17 @@ function ReceiptHistory() {
 
   const filteredReceipts = useMemo(() => {
     const term = search.toLowerCase().trim();
-
-    if (!term) return receipts;
-
+    const monthKey = (value) => {
+      const parts = new Intl.DateTimeFormat("en", { timeZone: "Asia/Karachi", year: "numeric", month: "2-digit" }).formatToParts(value);
+      return `${parts.find((part) => part.type === "year")?.value}-${parts.find((part) => part.type === "month")?.value}`;
+    };
+    const thisMonth = monthKey(new Date());
     return receipts.filter((receipt) => {
+      if (searchParams.get("period") === "this-month") {
+        const receiptMonth = monthKey(new Date(receipt.paidAt));
+        if (receiptMonth !== thisMonth) return false;
+      }
+      if (!term) return true;
       const customer = receipt.sale?.customer || {};
       const car = getCar(receipt.sale) || {};
 
@@ -64,7 +73,7 @@ function ReceiptHistory() {
         String(car.registration || "").toLowerCase().includes(term)
       );
     });
-  }, [receipts, search]);
+  }, [receipts, search, searchParams]);
 
   const printReceipt = (receipt) => {
     setSelectedReceipt(receipt);
@@ -454,8 +463,8 @@ function ReceiptHistory() {
             <tbody>
               {filteredReceipts.length === 0 ? (
                 <tr>
-                  <td colSpan="8" className="empty-message">
-                    No receipts found.
+          <td colSpan="8" className="empty-message">
+                    {searchParams.get("period") === "this-month" ? "No payments received this month." : "No receipts found."}
                   </td>
                 </tr>
               ) : (
@@ -512,7 +521,7 @@ function ReceiptHistory() {
 
           <p>
             <strong>Address:</strong>{" "}
-            Jampour Road, Near Dasti Pump, Dera Ghazi Khan
+            {BUSINESS.address}
           </p>
 
           <p>

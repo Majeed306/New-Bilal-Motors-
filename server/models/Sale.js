@@ -89,7 +89,7 @@ const paymentSchema = new mongoose.Schema({
   amount: {
     type: Number,
     required: true,
-    min: 1
+      min: 0.01
   },
 
   paidAt: {
@@ -106,7 +106,10 @@ const paymentSchema = new mongoose.Schema({
   note: {
     type: String,
     default: ""
-  }
+  },
+  voidedAt: { type: Date, default: null },
+  voidedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+  voidReason: { type: String, default: "" }
 });
 
 const saleSchema = new mongoose.Schema(
@@ -130,6 +133,8 @@ const saleSchema = new mongoose.Schema(
       required: true
     },
 
+    saleDate: { type: Date, default: Date.now },
+
     salePrice: {
       type: Number,
       required: true,
@@ -141,6 +146,19 @@ const saleSchema = new mongoose.Schema(
       required: true,
       min: 0
     },
+    downPaymentReceiptNumber: { type: String, unique: true, sparse: true },
+    downPaymentPaidAt: { type: Date, default: null },
+    downPaymentMethod: { type: String, enum: ["Cash", "Bank Transfer", "Online"], default: "Cash" },
+    downPaymentVoid: {
+      voidedAt: { type: Date, default: null },
+      voidedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+      reason: { type: String, default: "" },
+      amount: { type: Number, default: null },
+      method: { type: String, default: "Cash" }
+    },
+    voidedAt: { type: Date, default: null },
+    voidedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+    voidReason: { type: String, default: "" },
 
     // Kept for compatibility with older sales
     installmentAmount: {
@@ -169,6 +187,9 @@ const saleSchema = new mongoose.Schema(
       type: [installmentSchema],
       default: []
     },
+
+    // Installment payments already collected when the future schedule was last revised.
+    installmentSchedulePaidOffset: { type: Number, min: 0, default: 0 },
 
     // Actual payments and receipts remain separate
     payments: {

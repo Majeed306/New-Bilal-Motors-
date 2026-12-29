@@ -16,7 +16,13 @@ const EMPTY_FORM = {
   expenses: "",
   askingPrice: "",
   purchaseDate: "",
-  imageUrl: ""
+  imageUrl: "",
+  bodyType: "",
+  color: "",
+  condition: "Used",
+  status: "Available",
+  description: "",
+  featured: false
 };
 const MAX_IMAGES_PER_CAR = 8;
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
@@ -101,7 +107,13 @@ function AddCar() {
           expenses: car.expenses ?? "",
           askingPrice: car.askingPrice ?? "",
           purchaseDate: car.purchaseDate ? car.purchaseDate.slice(0, 10) : "",
-          imageUrl: car.imageUrl || ""
+          imageUrl: car.imageUrl || "",
+          bodyType: car.bodyType || "",
+          color: car.color || "",
+          condition: car.condition || "Used",
+          status: car.status || "Available",
+          description: car.description || "",
+          featured: Boolean(car.featured)
         });
         const savedImages = (car.images || []).map((image) => ({
           ...image,
@@ -181,6 +193,16 @@ function AddCar() {
     } catch (err) {
       setError(err.response?.data?.message || "Unable to remove this photo");
     }
+  };
+
+  const moveSavedImage = async (index, direction) => {
+    const next = [...images]; const target = index + direction;
+    if (target < 0 || target >= next.length) return;
+    [next[index], next[target]] = [next[target], next[index]];
+    try {
+      await axios.put(`${API_BASE_URL}/cars/${carId}/images/order`, { imageIds: next.map((image) => image._id) }, authHeaders());
+      setImages(next);
+    } catch (err) { setError(err.response?.data?.message || "Unable to reorder photos"); }
   };
 
   const handleSubmit = async (e) => {
@@ -297,6 +319,13 @@ function AddCar() {
             <input id="car-registration" name="registration" placeholder="Registration Number" value={formData.registration} onChange={handleChange} required />
           </div>
           <div className="add-car-field">
+            <label htmlFor="car-body-type">Body type</label>
+            <select id="car-body-type" name="bodyType" value={formData.bodyType} onChange={handleChange}><option value="">Select body type</option>{["Sedan", "Hatchback", "SUV", "Crossover", "Coupe", "Van", "Pickup", "Wagon"].map((type) => <option key={type}>{type}</option>)}</select>
+          </div>
+          <div className="add-car-field"><label htmlFor="car-color">Color</label><input id="car-color" name="color" value={formData.color} onChange={handleChange} placeholder="e.g. White" /></div>
+          <div className="add-car-field"><label htmlFor="car-condition">Condition</label><select id="car-condition" name="condition" value={formData.condition} onChange={handleChange}><option>New</option><option>Used</option><option>Certified</option></select></div>
+          <div className="add-car-field"><label htmlFor="car-status">Availability</label><select id="car-status" name="status" value={formData.status} onChange={handleChange}><option>Available</option><option>Reserved</option></select></div>
+          <div className="add-car-field">
             <label htmlFor="car-purchase-price">Purchase Price (PKR)</label>
             <input id="car-purchase-price" name="purchasePrice" type="number" min="0" placeholder="Purchase Price" value={formData.purchasePrice} onChange={handleChange} required />
           </div>
@@ -313,6 +342,8 @@ function AddCar() {
             <input id="car-purchase-date" name="purchaseDate" type="date" value={formData.purchaseDate} onChange={handleChange} required />
           </div>
         </div>
+        <div className="add-car-field"><label htmlFor="car-description">Description</label><textarea id="car-description" name="description" rows="4" maxLength="3000" value={formData.description} onChange={handleChange} placeholder="Vehicle details, features and condition" /></div>
+        <label className="car-featured-toggle"><input type="checkbox" name="featured" checked={formData.featured} onChange={(event) => setFormData((previous) => ({ ...previous, featured: event.target.checked }))} /> Feature this car in the catalogue</label>
 
         <div className="add-car-photo-field">
         <label className="add-car-field-label" htmlFor="car-image-files">
@@ -332,6 +363,8 @@ function AddCar() {
               <div className="car-image-preview" key={image.publicId || image.url}>
                 <img src={resolveCarImageUrl(image.url)} alt={`Saved car photo ${index + 1}`} />
                 {index === 0 && <span className="photo-cover-badge">Current Cover</span>}
+                <button type="button" disabled={index === 0} onClick={() => moveSavedImage(index, -1)} aria-label="Move photo earlier">↑</button>
+                <button type="button" disabled={index === images.length - 1} onClick={() => moveSavedImage(index, 1)} aria-label="Move photo later">↓</button>
                 <button type="button" onClick={() => removeSavedImage(image)}>
                   Remove
                 </button>

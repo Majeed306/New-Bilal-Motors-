@@ -1,6 +1,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import axios from "axios";
+import { useSearchParams } from "react-router-dom";
 import { API_BASE_URL } from "../config";
 import {
   getCarName,
@@ -11,6 +12,7 @@ import {
 const API = API_BASE_URL;
 
 function CustomerFollowUps() {
+  const [searchParams] = useSearchParams();
   const [sales, setSales] = useState([]);
   const [followUps, setFollowUps] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -22,7 +24,9 @@ function CustomerFollowUps() {
   const [followUpDate, setFollowUpDate] = useState(() => getLocalDateInputValue());
 
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("All");
+  const [dueFilter, setDueFilter] = useState(() => searchParams.get("status") === "Overdue" ? "Overdue" : "All");
+  useEffect(() => { setDueFilter(searchParams.get("status") === "Overdue" ? "Overdue" : "All"); }, [searchParams]);
+  const [followUpFilter, setFollowUpFilter] = useState("All");
 
   const token = localStorage.getItem("token");
 
@@ -102,7 +106,7 @@ function CustomerFollowUps() {
     const matchesSearch = searchText.includes(search.toLowerCase());
 
     const matchesFilter =
-      filter === "All" || item.status === filter;
+      dueFilter === "All" || item.status === dueFilter;
 
     return matchesSearch && matchesFilter;
   });
@@ -117,7 +121,7 @@ function CustomerFollowUps() {
     const matchesSearch = searchText.includes(search.toLowerCase());
 
     const matchesFilter =
-      filter === "All" || item.status === filter;
+      followUpFilter === "All" || item.status === followUpFilter;
 
     return matchesSearch && matchesFilter;
   });
@@ -170,6 +174,12 @@ function CustomerFollowUps() {
     }
   };
 
+  const deleteFollowUp = async (id) => {
+    if (!window.confirm("Delete this follow-up record?")) return;
+    try { await axios.delete(`${API}/follow-ups/${id}`, config); await loadData(); }
+    catch (err) { setError(err.response?.data?.message || "Unable to delete follow-up."); }
+  };
+
   function whatsappLink(phone) {
     const number = String(phone || "").replace(/\D/g, "");
 
@@ -185,7 +195,8 @@ function CustomerFollowUps() {
       ? new Date(date).toLocaleDateString("en-PK", {
           day: "2-digit",
           month: "short",
-          year: "numeric"
+          year: "numeric",
+          timeZone: "Asia/Karachi"
         })
       : "N/A";
   }
@@ -617,8 +628,8 @@ function CustomerFollowUps() {
           <select
             id="dueStatusFilter"
             name="dueStatusFilter"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
+            value={dueFilter}
+            onChange={(e) => setDueFilter(e.target.value)}
           >
             <option value="All">All Due Installments</option>
             <option value="Overdue">Overdue</option>
@@ -692,7 +703,7 @@ function CustomerFollowUps() {
               {filteredCustomers.length === 0 && (
                 <tr>
                   <td colSpan="9">
-                    No overdue or due-today installments found.
+                    {dueFilter === "Overdue" ? "No overdue installments found." : "No overdue or due-today installments found."}
                   </td>
                 </tr>
               )}
@@ -755,6 +766,15 @@ function CustomerFollowUps() {
       <section className="followups-section">
         <h2>Follow-up History</h2>
 
+        <div className="followups-controls">
+          <select aria-label="Filter follow-up status" value={followUpFilter} onChange={(e) => setFollowUpFilter(e.target.value)}>
+            <option value="All">All follow-ups</option>
+            <option value="Pending">Pending</option>
+            <option value="Contacted">Contacted</option>
+            <option value="Resolved">Resolved</option>
+          </select>
+        </div>
+
         <div className="followups-table-wrapper">
           <table className="followups-table">
             <thead>
@@ -766,6 +786,7 @@ function CustomerFollowUps() {
                 <th>Notes</th>
                 <th>Status</th>
                 <th>Update</th>
+                <th>Delete</th>
               </tr>
             </thead>
 
@@ -805,25 +826,19 @@ function CustomerFollowUps() {
                       <option value="Resolved">Resolved</option>
                     </select>
                   </td>
+                  <td><button type="button" className="followup-button" onClick={() => deleteFollowUp(item._id)}>Delete</button></td>
                 </tr>
               ))}
 
               {filteredFollowUps.length === 0 && (
                 <tr>
-                  <td colSpan="7">No follow-up history found.</td>
+                  <td colSpan="8">No follow-up history found.</td>
                 </tr>
               )}
             </tbody>
           </table>
         </div>
       </section>
-
-      <footer className="followups-footer">
-        <h3>NEW BILAL MOTORS</h3>
-        <p>Owner: Abdul Rasheed Pathan</p>
-        <p>Contact: 03331765130</p>
-        <p>Jampour Road, Near Dasti Pump, Dera Ghazi Khan, Pakistan</p>
-      </footer>
     </div>
   );
 }
