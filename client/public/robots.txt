@@ -1,0 +1,16 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /inventory
+Disallow: /add-car
+Disallow: /edit-car/
+Disallow: /customers
+Disallow: /sales
+Disallow: /settings
+Disallow: /financial-audit
+Disallow: /reports
+Disallow: /enquiries
+Disallow: /notifications
+Disallow: /messages
+
+Sitemap: https://new-bilal-motors.vercel.app/sitemap.xml
