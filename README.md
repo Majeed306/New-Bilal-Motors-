@@ -38,9 +38,11 @@ React/Vite client and an Express/MongoDB API.
    ```
 
 4. Open the local URL printed by Vite. The client uses
-   `http://localhost:5000/api` by default. For a hosted API, set
-   `VITE_API_URL` in `client/.env` to its full API base URL, such as
-   `https://example.com/api`, then rebuild the client.
+   `http://localhost:5000/api` in development and the Bilal Motors Vercel API
+   in production by default. To use a different hosted API, set `VITE_API_URL`
+   in `client/.env` to its full API base URL, such as
+   `https://example.com/api`, then rebuild the client. The Vercel API project
+   uses `server/vercel.json` to route nested API paths to the Express handler.
 
 Car photos can be uploaded as JPEG, PNG, or WebP files (up to 5 MB each, 8
 photos per car). They are stored in MongoDB GridFS. If the API is behind a

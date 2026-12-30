@@ -1,7 +1,10 @@
-// Set VITE_API_URL in client/.env when the API is hosted somewhere other than
-// the local development server. The value may include a path prefix.
+// Override VITE_API_URL when deploying the API somewhere other than Vercel.
+const defaultApiUrl = import.meta.env.PROD
+  ? "https://new-bilal-motors-api.vercel.app/api"
+  : "http://localhost:5000/api";
+
 export const API_BASE_URL = (
-  import.meta.env.VITE_API_URL || "http://localhost:5000/api"
+  import.meta.env.VITE_API_URL || defaultApiUrl
 ).replace(/\/$/, "");
 
 // Image records may contain the API's internal HTTP host (or an old localhost
