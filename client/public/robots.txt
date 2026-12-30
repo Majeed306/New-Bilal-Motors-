@@ -12,5 +12,9 @@ Disallow: /reports
 Disallow: /enquiries
 Disallow: /notifications
 Disallow: /messages
+Disallow: /login
+Disallow: /register
+Disallow: /wishlist
+Disallow: /my-account
 
 Sitemap: https://new-bilal-motors.vercel.app/sitemap.xml

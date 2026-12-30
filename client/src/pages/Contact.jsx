@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { API_BASE_URL, BUSINESS } from "../config";
+import { setPageMetadata } from "../utils/seo";
 const contacts = [
   { name: "Abdul Rasheed", phone: "03331765130" },
   { name: "Musa Khan", phone: "03017550486" },
@@ -9,6 +10,14 @@ const contacts = [
 ];
 
 export default function Contact() {
+  useEffect(() => {
+    setPageMetadata({
+      title: "Contact New Bilal Motors | Dera Ghazi Khan",
+      description: "Call, WhatsApp, or visit New Bilal Motors on Jampur Road near Dasti Pump, Dera Ghazi Khan. Get help with car listings and showroom visits.",
+      path: "/contact"
+    });
+  }, []);
+
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [message, setMessage] = useState("");

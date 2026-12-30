@@ -31,6 +31,7 @@ import Notifications from "./pages/Notifications";
 import OwnerMessages from "./pages/OwnerMessages";
 import { API_BASE_URL, BUSINESS } from "./config";
 import { getActiveUser } from "./utils/auth";
+import { setPageMetadata } from "./utils/seo";
 
 import "./App.css";
 import "./template109.css";
@@ -151,6 +152,14 @@ function RouteScrollReset() {
 }
 
 function Home() {
+  useEffect(() => {
+    setPageMetadata({
+      title: "Used Cars for Sale in Dera Ghazi Khan | New Bilal Motors",
+      description: "Browse used cars for sale in Dera Ghazi Khan at New Bilal Motors. Compare prices and contact our Jampur Road showroom.",
+      path: "/"
+    });
+  }, []);
+
   return (
     <main className="bm-site-home">
       <section className="bm-public-hero">

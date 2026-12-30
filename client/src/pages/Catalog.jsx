@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import axios from "axios";
 import { API_BASE_URL, BUSINESS } from "../config";
 import { getCarPhotoUrls, isDealershipLogoImage } from "../utils/carPhotos";
+import { setPageMetadata } from "../utils/seo";
 
 const money = (amount) => Number(amount || 0).toLocaleString("en-PK");
 const WhatsAppIcon = ({ size = 20 }) => (
@@ -45,6 +46,15 @@ function CarPhotoGallery({ car }) {
 // PUBLIC page section: only available cars, only the asking price.
 function Catalog() {
   const location = useLocation();
+  useEffect(() => {
+    if (location.pathname !== "/cars") return;
+    setPageMetadata({
+      title: "Cars for Sale in Dera Ghazi Khan | New Bilal Motors",
+      description: "Explore available cars at New Bilal Motors, Dera Ghazi Khan. Search by make, model, year, price, fuel type, and transmission.",
+      path: "/cars"
+    });
+  }, [location.pathname]);
+
   const [cars, setCars] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");

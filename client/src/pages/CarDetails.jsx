@@ -4,6 +4,7 @@ import axios from "axios";
 import { ArrowLeft, ChevronLeft, ChevronRight, Home } from "lucide-react";
 import { API_BASE_URL, BUSINESS } from "../config";
 import { getCarPhotoUrls, isDealershipLogoImage } from "../utils/carPhotos";
+import { setPageMetadata } from "../utils/seo";
 
 const money = (amount) => Number(amount || 0).toLocaleString("en-PK");
 
@@ -30,6 +31,56 @@ export default function CarDetails() {
 
     return () => { active = false; };
   }, [id]);
+
+  useEffect(() => {
+    const path = `/cars/${encodeURIComponent(id)}`;
+    if (loading) return;
+    if (!car) {
+      setPageMetadata({
+        title: "Car Listing | New Bilal Motors",
+        description: "View available vehicles at New Bilal Motors in Dera Ghazi Khan.",
+        path,
+        robots: "noindex,nofollow"
+      });
+      return;
+    }
+
+    const title = `${car.year} ${car.company} ${car.model} for Sale | New Bilal Motors DG Khan`;
+    const detailText = [car.fuelType, car.transmission, car.mileage != null ? `${Number(car.mileage).toLocaleString("en-PK")} km` : ""]
+      .filter(Boolean)
+      .join(", ");
+    const description = `${title}. Rs. ${money(car.askingPrice)}${detailText ? `; ${detailText}` : ""}. Contact New Bilal Motors in Dera Ghazi Khan.`;
+    const images = getCarPhotoUrls(car);
+    const schema = {
+      "@context": "https://schema.org",
+      "@type": "Car",
+      name: `${car.year} ${car.company} ${car.model}`,
+      brand: { "@type": "Brand", name: car.company },
+      model: car.model,
+      vehicleModelDate: String(car.year),
+      fuelType: car.fuelType || undefined,
+      vehicleTransmission: car.transmission || undefined,
+      image: images.length ? images : undefined,
+      description: car.description || description,
+      url: new URL(path, "https://new-bilal-motors.vercel.app").toString(),
+      offers: {
+        "@type": "Offer",
+        price: Number(car.askingPrice),
+        priceCurrency: "PKR",
+        availability: "https://schema.org/InStock",
+        url: new URL(path, "https://new-bilal-motors.vercel.app").toString()
+      }
+    };
+
+    setPageMetadata({
+      title,
+      description: description.slice(0, 160),
+      path,
+      image: images[0],
+      ogType: "product",
+      structuredData: schema
+    });
+  }, [car, id, loading]);
 
   const photos = getCarPhotoUrls(car);
   const workingPhotos = photos.filter((url) => !failedPhotos.includes(url));

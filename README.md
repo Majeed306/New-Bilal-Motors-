@@ -113,6 +113,16 @@ The generated static site is in `client/dist`. Deploy it behind a web server
 that serves `index.html` for client-side routes, and set `VITE_API_URL`
 before building.
 
+## Google Search visibility
+
+The public site includes page titles and descriptions, dealership structured
+data, `robots.txt`, and a sitemap. After deploying SEO changes, verify
+`https://new-bilal-motors.vercel.app` in Google Search Console and submit
+`https://new-bilal-motors.vercel.app/sitemap.xml`. A verified Google Business
+Profile for the showroom's real address and phone also helps local search.
+Google controls when pages are indexed and what search result text or position
+is shown; submission does not guarantee a particular ranking or display.
+
 ## Checks and backups
 
 Run the server unit tests with `npm test` from `server`, and run
