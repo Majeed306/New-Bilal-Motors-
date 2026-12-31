@@ -2229,6 +2229,80 @@ footer a {
 .bm-public-about>.bm-about-image:hover{transform:perspective(900px) rotateY(0) rotateX(0) translateY(-8px) scale(1.025);box-shadow:0 32px 62px #0b234144,0 0 0 5px #fff,0 0 0 7px #1764e855;filter:saturate(1.18)}
 @media(prefers-reduced-motion:reduce){.bm-public-about>.bm-about-image{transition:none}.bm-public-about>.bm-about-image:hover{transform:none}}
 
+/* Mobile owner workspace: keep the admin navigation usable without squeezing the page. */
+@media (max-width: 760px) {
+  .owner-layout { display: block; width: 100%; min-height: 0; column-gap: 0; }
+  .dashboard-sidebar, .dashboard-sidebar.is-collapsed {
+    position: relative !important;
+    top: auto !important;
+    width: 100%;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    padding: 42px 12px 10px !important;
+    border-radius: 0;
+  }
+  .dashboard-sidebar-toggle, .dashboard-sidebar.is-collapsed .dashboard-sidebar-toggle { top: 7px !important; right: 12px !important; }
+  .dashboard-sidebar-label { display: block; padding: 0 2px 7px; font-size: 9px; }
+  .dashboard-sidebar-bottom { display: none !important; }
+  .dashboard-sidebar nav, .dashboard-sidebar.is-collapsed nav {
+    display: flex !important;
+    flex: none !important;
+    gap: 7px;
+    width: 100%;
+    min-height: 0 !important;
+    padding: 2px 0 5px;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+  }
+  .dashboard-sidebar nav button, .dashboard-sidebar.is-collapsed nav button {
+    display: flex;
+    flex: 0 0 auto;
+    justify-content: flex-start;
+    width: auto;
+    min-width: 0;
+    min-height: 40px;
+    gap: 7px;
+    padding: 0 11px;
+    white-space: nowrap;
+    font-size: 12px;
+  }
+  .dashboard-sidebar nav button > .dashboard-sidebar-icon, .dashboard-sidebar.is-collapsed nav button > .dashboard-sidebar-icon { flex: 0 0 auto; width: auto; font-size: 15px; }
+  .dashboard-sidebar nav button > .dashboard-sidebar-link-label, .dashboard-sidebar.is-collapsed nav button > .dashboard-sidebar-link-label { display: block !important; overflow: visible; white-space: nowrap; }
+  .owner-route-content { padding: 0 12px 20px; }
+  .owner-route-content:has(.admin-dashboard) { padding: 0; }
+  .dashboard-workspace { padding: 16px 14px 28px; }
+  .dashboard-topbar { align-items: center; gap: 8px; }
+  .dashboard-topbar p { font-size: 12px; }
+  .dashboard-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .dashboard-stat { min-width: 0; gap: 8px; padding: 12px 10px; }
+  .dashboard-stat strong { white-space: normal; overflow-wrap: anywhere; }
+  .dashboard-middle-grid, .dashboard-activity-section { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-money-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dashboard-insights-grid { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-panel { padding: 15px; }
+}
+@media (max-width: 390px) {
+  .dashboard-workspace { padding-right: 10px; padding-left: 10px; }
+  .dashboard-overview { gap: 7px; }
+  .dashboard-stat { display: block; padding: 11px 9px; }
+  .dashboard-stat-icon { width: 34px; height: 34px; margin-bottom: 7px; }
+  .dashboard-topbar h1 { font-size: 22px; }
+}
+
+/* Keep the shared customer and owner sign-in form comfortable on narrow screens. */
+@media (max-width: 520px) {
+  .auth-container { min-height: calc(100svh - 58px); align-items: flex-start; padding: 22px 14px; }
+  .auth-box { max-width: 440px; padding: 25px 19px; border-radius: 10px; }
+  .auth-box h1 { font-size: 26px; }
+  .auth-box h2 { margin-bottom: 20px; font-size: 20px; }
+  .auth-box input, .auth-box select { min-height: 46px; font-size: 16px; }
+  .auth-reset-form { padding: 12px; }
+}
+
 /* Compact owner inventory cards so large image galleries do not make a long list. */
 .inventory .car-list .catalog-grid{grid-template-columns:repeat(auto-fill,minmax(245px,1fr));align-items:stretch;gap:14px}
 .inventory .inventory-car-card{min-width:0;padding:12px;overflow:hidden}
