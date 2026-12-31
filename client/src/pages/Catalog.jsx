@@ -49,7 +49,7 @@ function Catalog() {
   useEffect(() => {
     if (location.pathname !== "/cars") return;
     setPageMetadata({
-      title: "Cars for Sale in Dera Ghazi Khan | New Bilal Motors",
+      title: "Used Cars for Sale in Dera Ghazi Khan | New Bilal Motors",
       description: "Explore available cars at New Bilal Motors, Dera Ghazi Khan. Search by make, model, year, price, fuel type, and transmission.",
       path: "/cars"
     });

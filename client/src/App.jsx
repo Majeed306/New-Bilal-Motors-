@@ -154,8 +154,8 @@ function RouteScrollReset() {
 function Home() {
   useEffect(() => {
     setPageMetadata({
-      title: "Used Cars for Sale in Dera Ghazi Khan | New Bilal Motors",
-      description: "Browse used cars for sale in Dera Ghazi Khan at New Bilal Motors. Compare prices and contact our Jampur Road showroom.",
+      title: "Car Showroom & Used Cars in Dera Ghazi Khan | New Bilal Motors",
+      description: "Looking for a car showroom in Dera Ghazi Khan? Explore available used cars, compare details, and contact New Bilal Motors on Jampur Road.",
       path: "/"
     });
   }, []);
@@ -166,8 +166,8 @@ function Home() {
         <div className="bm-public-hero-shade" />
         <div className="bm-public-hero-content">
           <span className="bm-public-eyebrow">NEW BILAL MOTORS · DERA GHAZI KHAN</span>
-          <h1>Find a car that<br /><em>feels right.</em></h1>
-          <p>Explore our current stock, compare the details, and talk with our team before you visit.</p>
+          <h1>Cars for sale in<br /><em>Dera Ghazi Khan.</em></h1>
+          <p>Visit New Bilal Motors on Jampur Road to explore our current stock, compare car details, and speak with our team.</p>
           <div className="bm-public-hero-actions">
             <a href="#cars" className="bm-public-button">Browse available cars <span aria-hidden="true">↗</span></a>
             <a href={`https://wa.me/${BUSINESS.whatsappNumber}`} target="_blank" rel="noreferrer" className="bm-public-text-link">Chat on WhatsApp</a>
