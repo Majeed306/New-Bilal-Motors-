@@ -2070,7 +2070,8 @@ footer a {
 .bm-owner-navbar .bm-navbar-brand-name strong { font-size: 14px; letter-spacing: 1px; }
 .bm-admin-panel-badge { display: inline-flex; align-items: center; gap: 6px; margin-left: 9px; padding: 7px 11px; border-radius: 999px; background: #1260e8; color: #fff; font-size: 11px; font-weight: 800; white-space: nowrap; }
 .bm-owner-navbar .bm-menu { display: flex; flex: 1 1 auto; justify-content: flex-end; min-width: 0; margin-left: auto; }
-.bm-owner-navbar .bm-account-menu { gap: 12px; }
+.bm-owner-navbar .bm-menu { position: static; top: auto; right: auto; left: auto; flex-direction: row; align-items: center; gap: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.bm-owner-navbar .bm-account-menu { justify-content: flex-end; flex-wrap: nowrap; gap: 12px; margin-left: 0; padding-top: 0; border-top: 0; }
 .bm-owner-navbar .bm-user { color: #1b2f50; }
 .bm-owner-navbar .bm-logout { border-radius: 7px; background: #f0f4fa; color: #18345c; }
 .bm-notification-wrap { position: relative; display: flex; align-items: center; }
